@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<title>Willunga Line - Pedler Creek drive</title>
+<meta name="claude:search" content="A 3D railway driving preview of a section of the old Willunga line at Pedler Creek. Drive a placeholder steam train or railcar through cuttings built from ground survey data, and change camera views. A train simulator prototype.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8da9c4;font:14px system-ui,sans-serif;color:#fff}
+canvas{display:block;touch-action:none}
+.p{position:fixed;background:rgba(15,18,22,.62);border-radius:12px;padding:8px 12px}
+#info{left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));line-height:1.45}
+#info b{font-size:22px}
+#bar{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center}
+button{flex:1;max-width:110px;min-height:52px;border:0;border-radius:12px;background:rgba(15,18,22,.72);color:#fff;font:600 14px system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:active{background:#b5652b}
+#credit{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));font-size:10px;opacity:.85;text-align:right;text-shadow:0 1px 2px #000}
+</style></head><body>
+<div id="info" class="p"><b id="spd">0</b> km/h<br><span id="pos"></span><br><span id="st"></span></div>
+<div id="credit">Preview: trains and textures are placeholders<br>Ground: SA Government LiDAR<br>Route: © OpenStreetMap contributors</div>
+<div id="bar">
+<button id="dn">Slower</button><button id="up">Faster</button><button id="brk">Brake</button><button id="rev">Reverse</button><button id="cam">View</button><button id="trn">Train</button>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const D=/*DATA*/null;
+const R=new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,1.75));R.setSize(innerWidth,innerHeight);
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;
+document.body.prepend(R.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fbcd8);scene.fog=new THREE.Fog(0x9fbcd8,500,2200);
+const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.5,5000);
+scene.add(new THREE.HemisphereLight(0xbdd3ff,0x7a5a34,1.1));
+const sun=new THREE.DirectionalLight(0xffe9c4,2.4);const SUN=new THREE.Vector3(-0.55,0.62,0.42).normalize();
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-60,right:60,top:60,bottom:-60,near:1,far:400});
+sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.3;scene.add(sun,sun.target);
+
+// ---- terrain (x east, y up, z south)
+const raw=atob(D.h),u8=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)u8[i]=raw.charCodeAt(i);
+const h=new Uint16Array(u8.buffer),{nx,ny,step}=D;
+const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)};
+const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+ return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v};
+const pos=new Float32Array(nx*ny*3);
+for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;pos[3*k]=D.x0+i*step;pos[3*k+1]=h[k]/100;pos[3*k+2]=-(D.y0-j*step)}
+const idx=new Uint32Array((nx-1)*(ny-1)*6);let n=0;
+for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i,b=a+1,c=a+nx,d=c+1;idx.set([a,c,b,b,c,d],n);n+=6}
+const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(pos,3));tg.setIndex(new THREE.BufferAttribute(idx,1));tg.computeVertexNormals();
+const nor=tg.attributes.normal.array,col=new Float32Array(nx*ny*3);
+const C=c=>new THREE.Color(c),g1=C(0xb39a58),g2=C(0x7d6d35),e1=C(0xa66a3f),e2=C(0x5e3420),t=C(0),e=C(0);
+for(let k=0;k<nx*ny;k++){const x=pos[3*k],y=pos[3*k+1],z=pos[3*k+2];
+ t.lerpColors(g1,g2,THREE.MathUtils.smoothstep(noise(x/23,z/23)*0.65+noise(x/5,z/5)*0.35,0.35,0.65));
+ e.lerpColors(e1,e2,noise(y*1.7+noise(x/9,z/9)*2,(x+z)/14));
+ t.lerp(e,THREE.MathUtils.smoothstep(1-nor[3*k+1]+(noise(x/3,z/3)-0.5)*0.12,0.07,0.2));
+ t.multiplyScalar(0.9+0.2*hash(x,z));col.set([t.r,t.g,t.b],3*k)}
+tg.setAttribute('color',new THREE.BufferAttribute(col,3));
+const terr=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));terr.receiveShadow=true;scene.add(terr);
+const ground=(x,z)=>{const i=THREE.MathUtils.clamp((x-D.x0)/step,0,nx-1.001),j=THREE.MathUtils.clamp((D.y0+z)/step,0,ny-1.001),a=Math.floor(i),b=Math.floor(j),u=i-a,v=j-b,g=(p,q)=>h[q*nx+p]/100;
+ return (g(a,b)*(1-u)+g(a+1,b)*u)*(1-v)+(g(a,b+1)*(1-u)+g(a+1,b+1)*u)*v};
+
+// ---- track
+const P=D.t.map(([x,y,z])=>new THREE.Vector3(x,z,-y)),S=[0];
+for(let i=1;i<P.length;i++)S.push(S[i-1]+P[i].distanceTo(P[i-1]));
+const LEN=S[S.length-1];
+function at(s,out=new THREE.Vector3()){s=THREE.MathUtils.clamp(s,0,LEN);let a=0,b=S.length-1;while(b-a>1){const m=(a+b)>>1;S[m]>s?b=m:a=m}return out.lerpVectors(P[a],P[b],(s-S[a])/(S[b]-S[a]||1))}
+const UP=new THREE.Vector3(0,1,0);
+const side=i=>new THREE.Vector3().subVectors(P[Math.min(i+1,P.length-1)],P[Math.max(i-1,0)]).setY(0).normalize().cross(UP);
+function sweep(profile,color,rough,metal){const k=profile.length,V=[],I=[];
+ P.forEach((p,i)=>{const s=side(i);for(const [u,v] of profile)V.push(p.x+s.x*u,p.y+v,p.z+s.z*u)});
+ for(let i=0;i<P.length-1;i++)for(let j=0;j<k-1;j++){const a=i*k+j;I.push(a,a+1,a+k,a+1,a+k+1,a+k)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(V,3));g.setIndex(I);const f=g.toNonIndexed();f.computeVertexNormals();
+ const m=new THREE.Mesh(f,new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal,side:THREE.DoubleSide}));m.receiveShadow=true;scene.add(m)}
+sweep([[-2.4,-0.25],[-1.6,0.28],[1.6,0.28],[2.4,-0.25]],0x71675d,1,0);
+for(const c of [-0.833,0.833]){sweep([[c-0.06,0.37],[c-0.015,0.39],[c-0.015,0.47],[c-0.033,0.475],[c-0.033,0.5]],0x6b3a22,0.6,0.5);
+ sweep([[c-0.033,0.5],[c+0.033,0.5]],0xc9c4bc,0.3,0.9);
+ sweep([[c+0.033,0.5],[c+0.033,0.475],[c+0.015,0.47],[c+0.015,0.39],[c+0.06,0.37]],0x6b3a22,0.6,0.5)}
+const ns=Math.floor(LEN/0.68),sl=new THREE.InstancedMesh(new THREE.BoxGeometry(2.6,0.125,0.25),new THREE.MeshStandardMaterial({color:0x3a281a,roughness:1}),ns),o=new THREE.Object3D(),a1=new THREE.Vector3(),a2=new THREE.Vector3();
+for(let i=0;i<ns;i++){const s=i*0.68;at(s,o.position);o.position.y+=0.31;at(s+0.5,a1);at(s-0.5,a2);o.rotation.set(0,Math.atan2(a1.x-a2.x,a1.z-a2.z),0);o.updateMatrix();sl.setMatrixAt(i,o.matrix)}
+sl.receiveShadow=true;scene.add(sl);
+
+// ---- simple dry-country trees (placeholders), kept off the track
+{const N=2600,tr=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12,0.22,2.4,5),new THREE.MeshStandardMaterial({color:0x6e5a47}),N),
+ cr=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.7,1),new THREE.MeshStandardMaterial({color:0x556236,roughness:1,flatShading:true}),N);
+ let k=0;for(let i=0;k<N&&i<20000;i++){const x=D.x0+hash(i,1)*(nx-1)*step,z=-(D.y0-hash(i,2)*(ny-1)*step);
+  if(noise(x/90,z/90)<0.55)continue;let near=false;for(let q=0;q<P.length;q+=4)if((P[q].x-x)**2+(P[q].z-z)**2<22*22){near=true;break}if(near)continue;
+  const y=ground(x,z),sc=0.6+hash(i,3)*0.9;o.rotation.set(0,hash(i,4)*6,0);o.scale.setScalar(sc);o.position.set(x,y+1.1*sc,z);o.updateMatrix();tr.setMatrixAt(k,o.matrix);
+  o.position.y=y+3*sc;o.scale.set(sc,sc*0.75,sc);o.updateMatrix();cr.setMatrixAt(k,o.matrix);k++}
+ tr.count=cr.count=k;scene.add(tr,cr);o.scale.setScalar(1)}
+
+// ---- placeholder trains
+const M=(c,r=0.6,m=0.2)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const black=M(0x17191b,0.45,0.5),red=M(0x7a1f1a),maroon=M(0x5c1d1a),cream=M(0xd8c9a0),roof=M(0x55585a),glass=M(0x1d2b33,0.1,0.6),brass=M(0xb8923a,0.3,0.9);
+const add=(g,geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;g.add(m);return m};
+const box=(g,m,w,h,l,y,z,x=0)=>add(g,new THREE.BoxGeometry(w,h,l),m,x,y,z);
+const cyl=(g,m,r,l,y,z,axis='z',x=0)=>{const q=add(g,new THREE.CylinderGeometry(r,r,l,20),m,x,y,z);if(axis==='z')q.rotation.x=Math.PI/2;if(axis==='x')q.rotation.z=Math.PI/2;return q};
+let wheels=[];
+function wheel(g,r,z,mat){for(const x of [-0.85,0.85]){const w=new THREE.Group();w.position.set(x,0.5+r,z);cyl(w,black,r,0.13,0,0,'x');box(w,mat,0.16,r*1.7,0.09,0,0);box(w,mat,0.16,0.09,r*1.7,0,0);w.userData.r=r;g.add(w);wheels.push(w)}}
+function loco(){const g=new THREE.Group();box(g,black,2.5,0.3,11,1.6,0);cyl(g,black,0.95,6.6,2.75,1.6);cyl(g,black,1,1,2.75,5);cyl(g,black,0.28,0.9,3.95,5);cyl(g,brass,0.4,0.5,3.8,1.8,'y');
+ box(g,black,2.7,2.3,2.8,2.9,-3.2);box(g,roof,2.85,0.18,3.1,4.15,-3.2);for(const x of [-1.36,1.36])box(g,glass,0.05,0.7,1.6,3.35,-3.2,x);
+ box(g,red,2.7,0.5,0.25,1.6,5.6);for(const z of [-0.9,0.9,2.7])wheel(g,0.8,z,red);for(const z of [4.3,5.2,-3.6])wheel(g,0.45,z,red);
+ cyl(g,black,0.38,1.2,1.55,4.4,'z',-1.1);cyl(g,black,0.38,1.2,1.55,4.4,'z',1.1);return {g,len:12,bog:4}}
+function tender(){const g=new THREE.Group();box(g,black,2.6,1.6,6.2,2.3,0);box(g,M(0x222222,1),2.3,0.4,4,3.2,0.6);for(const z of [-2.4,-1.3,1.3,2.4])wheel(g,0.45,z,black);return {g,len:7,bog:2}}
+function carriage(body){const g=new THREE.Group();box(g,body,2.9,1.2,17,2.1,0);box(g,cream,2.9,1,17,3.2,0);box(g,roof,2.8,0.35,17.2,3.87,0);
+ for(let z=-7;z<=7;z+=1.55)for(const x of [-1.46,1.46])box(g,glass,0.03,0.7,1,3.25,z,x);box(g,black,2.3,0.45,16,1.35,0);for(const z of [-6.8,-4.9,4.9,6.8])wheel(g,0.45,z,black);return {g,len:18,bog:6}}
+function railcar(){const c=carriage(maroon);box(c.g,red,2.92,0.25,17.05,1.65,0);for(const z of [-8.55,8.55]){box(c.g,glass,2.3,0.7,0.05,3.25,z);cyl(c.g,brass,0.14,0.08,2.3,z*1.006)}return c}
+let train=[],kind=0,engine;const NAMES=['Steam (placeholder for Rx class)','Railcar (placeholder for Brill 75)'];
+function makeTrain(){train.forEach(v=>scene.remove(v.g));wheels=[];train=kind?[railcar()]:[loco(),tender(),carriage(maroon),carriage(maroon)];train.forEach(v=>scene.add(v.g));engine=train[0];place();document.getElementById('st').textContent=NAMES[kind]}
+let s=90,v=0,notch=0,dir=1,braking=false;
+const total=()=>train.reduce((a,c)=>a+c.len+0.6,0);
+function place(){let front=s;const f=new THREE.Vector3(),b=new THREE.Vector3();for(const c of train){const mid=front-c.len/2;at(mid+c.bog,f);at(mid-c.bog,b);c.g.position.addVectors(f,b).multiplyScalar(0.5);c.g.lookAt(f.x-b.x+c.g.position.x,f.y-b.y+c.g.position.y,f.z-b.z+c.g.position.z);front-=c.len+0.6}}
+
+// ---- smoke
+const puffs=[];{const tx=document.createElement('canvas');tx.width=tx.height=64;const c=tx.getContext('2d'),gr=c.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=gr;c.fillRect(0,0,64,64);const m=new THREE.CanvasTexture(tx);
+ for(let i=0;i<60;i++){const p=new THREE.Sprite(new THREE.SpriteMaterial({map:m,color:0x8a8a8a,transparent:true,depthWrite:false,opacity:0}));p.userData.a=9;scene.add(p);puffs.push(p)}}
+let pi=0,pt=0;
+function smoke(dt){pt-=dt;if(kind===0&&pt<0){pt=0.34-Math.min(Math.abs(v)/80,0.24);const p=puffs[pi++%puffs.length];engine.g.updateMatrixWorld();p.position.set(0,4.5,5).applyMatrix4(engine.g.matrixWorld);p.userData.a=0}
+ for(const p of puffs){const a=p.userData.a+=dt;if(a>4){p.material.opacity=0;continue}p.position.y+=dt*(2.2-a*0.4);p.position.x+=dt*0.8;p.scale.setScalar(1.2+a*2.2);p.material.opacity=(kind?0:0.55)*(1-a/4)}}
+
+// ---- cameras
+const ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.495;ctl.maxDistance=1500;ctl.minDistance=6;
+const VIEWS=['Follow','Cab','Trackside','Free'];let view=0;const last=new THREE.Vector3(),tgt=new THREE.Vector3(),look=new THREE.Vector3();let fixed=null;
+function resetView(){ctl.enabled=view===0||view===3;cam.fov=view===1?70:55;cam.updateProjectionMatrix();fixed=null;
+ if(view===0){at(s-6,tgt);tgt.y+=2.5;at(s+40,look);const d=look.sub(at(s-6)).setY(0).normalize();cam.position.copy(tgt).addScaledVector(d,28).addScaledVector(d.clone().cross(UP),14);cam.position.y=tgt.y+9;ctl.target.copy(tgt);last.copy(tgt)}
+ if(view===3){ctl.target.copy(at(s));cam.position.copy(ctl.target).add(new THREE.Vector3(120,140,160))}}
+function camera(){
+ if(view===0){at(s-Math.min(total()/2,14),tgt);tgt.y+=2.5;cam.position.add(look.subVectors(tgt,last));ctl.target.add(look);last.copy(tgt)}
+ if(view===1){engine.g.updateMatrixWorld();const L=engine.len;kind?cam.position.set(0.6,3.3,8.4):cam.position.set(2.15,3.7,-2.6);cam.position.applyMatrix4(engine.g.matrixWorld);at(dir>0?s+45:s-total()-45,look);look.y+=2;cam.lookAt(look)}
+ if(view===2){if(!fixed||Math.abs(fixed.s-s)>130){const q=s+dir*85,i=Math.max(1,S.findIndex(a=>a>=THREE.MathUtils.clamp(q,0,LEN))),p=at(q),sd=side(Math.min(i,P.length-1));const c=p.clone().addScaledVector(sd,7);c.y=Math.max(ground(c.x,c.z),p.y)+2.2;fixed={s:q,p:c}}cam.position.copy(fixed.p);at(s-8,look);look.y+=2.5;cam.lookAt(look)}
+ if(view===0||view===3){ctl.update();const g=ground(cam.position.x,cam.position.z)+1.5;if(cam.position.y<g)cam.position.y=g}}
+
+// ---- controls
+const $=i=>document.getElementById(i);
+const act={up:()=>{notch=Math.min(notch+1,5);braking=false},dn:()=>{notch=Math.max(notch-1,0)},brk:()=>{notch=0;braking=true},rev:()=>{if(Math.abs(v)<0.3){dir*=-1;fixed=null}},cam:()=>{view=(view+1)%4;resetView()},trn:()=>{kind^=1;s=Math.max(s,total()+2);makeTrain();if(s<total()){s=total()+2;place()}resetView()}};
+for(const k in act)$(k).addEventListener('click',act[k]);
+const KEYS={KeyW:'up',ArrowUp:'up',KeyS:'dn',ArrowDown:'dn',Space:'brk',KeyR:'rev',KeyC:'cam',KeyT:'trn'};
+addEventListener('keydown',e=>{const k=KEYS[e.code];if(k){e.preventDefault();act[k]()}});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+makeTrain();s=total()+20;place();resetView();
+function sim(dt){
+ const grade=(at(s).y-at(s-total()).y)/total();           // + = uphill towards Willunga
+ let a=dir*notch*0.22*Math.max(0,1-Math.abs(v)/22)-9.81*grade*0.5;
+ const res=(braking?0.9:0.03)+Math.abs(v)*0.002+(notch?0:0.05);
+ v+=a*dt; v=Math.abs(v)<=res*dt?0:v-Math.sign(v)*res*dt;
+ if(notch===0&&Math.abs(v)<0.25)v=0;
+ s+=v*dt; const lo=total()+1,hi=LEN-1; if(s<lo){s=lo;v=0;notch=0}if(s>hi){s=hi;v=0;notch=0}
+ for(const w of wheels)w.rotation.x+=v*dt/w.userData.r;}
+let prev=performance.now();
+R.setAnimationLoop(now=>{const dt=Math.min((now-prev)/1000,0.05);prev=now;sim(dt);place();smoke(dt);camera();
+ const c=at(s);sun.target.position.copy(c);sun.position.copy(c).addScaledVector(SUN,150);R.render(scene,cam);
+ $('spd').textContent=Math.round(Math.abs(v)*3.6);
+ const end=s>=LEN-2?' (end of section)':s<=total()+2?' (start of section)':'';
+ $('pos').textContent=`Power ${notch}/5 · ${dir>0?'to Willunga':'to Adelaide'}${braking&&!notch?' · braking':''}`;
+ $('st').textContent=`${VIEWS[view]} view · ${Math.round(s)} m of ${Math.round(LEN)} m${end}`});
+window.__dbg={set:(o)=>{if('s'in o)s=o.s;if('view'in o){view=o.view;resetView()}if('kind'in o){kind=o.kind;makeTrain();resetView()}place()}};
+</script></body></html>

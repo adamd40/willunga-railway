@@ -1,0 +1,11 @@
+# Downloaded survey data (2.8 GB). Back this up separately.
+survey/SA Government/
+# Large files made from the survey. GitHub refuses anything over 100 MB.
+*.npy
+blender/pedler_creek_v1.blend
+*.blend1
+# Scratch
+_to_delete/
+photos/_not-relevant/
+__pycache__/
+*.tmp

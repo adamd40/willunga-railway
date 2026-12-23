@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<title>Willunga Line 3D drive</title>
+<meta name="description" content="Drive a 1950s steam train or Brill railcar along the old Willunga railway in South Australia, rebuilt from survey ground data, photographs and 1949 aerials.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--ink:#f6f1e4;--panel:rgba(24,27,26,.82);--line:#d8c9a0;--red:#a5382b}
+html,body{margin:0;height:100%;overflow:hidden;background:#a9bccb;font:15px/1.4 system-ui,sans-serif;color:var(--ink)}
+canvas{display:block;touch-action:none}
+button{font:600 15px system-ui,sans-serif;color:var(--ink);border:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#info,#menu,#bar button{background:var(--panel);border-radius:10px}
+#info{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));padding:8px 14px 9px;pointer-events:none;max-width:calc(100vw - 150px);box-sizing:border-box}
+#spd{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}#pw{opacity:.85;margin-left:8px}
+#gr{display:inline-flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums}#gr svg{width:20px;height:14px;overflow:visible}#gr line{stroke:var(--line);stroke-width:2.5;stroke-linecap:round;transform-origin:10px 7px;transition:transform .4s}
+#strip{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(70px + env(safe-area-inset-top));bottom:calc(84px + env(safe-area-inset-bottom));max-height:440px;width:44px;padding:0;background:none;opacity:.6;transition:opacity .2s;z-index:1}
+#strip:hover,#strip:focus-visible{opacity:1}#strip::before{content:"";position:absolute;inset:0 9px;border-radius:13px;background:rgba(24,27,26,.45)}
+#rail{position:absolute;left:0;right:0;top:15px;bottom:15px}#rail *{position:absolute;box-sizing:border-box}
+#rail .gap{left:20.5px;top:0;bottom:0;border-left:3px dotted rgba(246,241,228,.6)}#rail .on{left:20px;width:4px;background:var(--line)}
+#rail i{left:18px;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--ink)}#rail i.no{background:#8f9691}
+#rail span{right:40px;font:600 12px/16px system-ui,sans-serif;white-space:nowrap;margin-top:-8px;text-shadow:0 0 3px #000,0 0 5px #000;pointer-events:none}
+#dot{left:14px;top:0;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--red);border:2.5px solid #fff}
+#menu{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));height:48px;padding:0 18px;z-index:2}
+#bar{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;padding:0 10px;pointer-events:none}
+#bar button{pointer-events:auto;min-height:54px;flex:0 1 128px;min-width:0;padding:0 6px}
+#bar button:active{background:var(--red)}#bar button:disabled{opacity:.45;cursor:default}#bar #brk{background:rgba(140,44,34,.88)}
+#bar .sm{flex-basis:112px;font-weight:500}
+#veil{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:3}
+#drawer{position:fixed;top:0;bottom:0;right:0;width:min(360px,88vw);background:#1b1f1e;z-index:4;transform:translateX(102%);visibility:hidden;transition:transform .22s ease-out,visibility 0s .22s;overflow-y:auto;overscroll-behavior:contain;padding:calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) 18px;box-sizing:border-box}
+#drawer.on{transform:none;visibility:visible;transition:transform .22s ease-out}#drawer.on~#veil{opacity:1;pointer-events:auto}
+#drawer header{display:flex;align-items:center;justify-content:space-between}#drawer h2{font-size:21px;margin:0}#drawer h3{font-size:15px;margin:20px 0 8px;color:var(--line)}
+#shut{background:#333a38;border-radius:9px;height:44px;padding:0 16px}
+#places{display:flex;flex-direction:column;margin-top:10px}
+#places button{position:relative;display:flex;gap:14px;align-items:center;text-align:left;background:none;padding:7px 8px 7px 4px;min-height:48px;border-radius:8px}
+#places button:hover:not(:disabled){background:#2a302e}
+#places i{flex:none;width:14px;height:14px;border-radius:50%;border:3px solid var(--line);background:#1b1f1e;margin-left:4px;z-index:1;box-sizing:border-box}
+#places button::before{content:"";position:absolute;left:13px;top:-50%;height:100%;border-left:3px dotted #59605c}#places button:first-child::before{display:none}#places .joined::before{border-left:4px solid var(--line);left:12.5px}
+#places .minor i{width:9px;height:9px;margin-left:6.5px;margin-right:2.5px;border-width:2px}
+#places b{display:block;font-weight:600}#places small{display:block;font-size:13px;font-weight:400;opacity:.75}
+#places button:disabled{cursor:default;min-height:40px}#places button:disabled b,#places button:disabled small{color:#98a09b;opacity:1}#places button:disabled i{border-color:#59605c}
+#places [aria-current]{background:#2f3734}#places [aria-current] i{background:var(--red);border-color:#fff}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{background:#333a38;border-radius:9px;min-height:48px}.seg [aria-pressed=true]{background:var(--line);color:#1b1f1e}
+#drawer p{font-size:13px;margin:8px 0;opacity:.85}kbd{font:600 12px system-ui;background:#333a38;border-radius:4px;padding:1px 6px}
+#fade,#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#38423f;font-size:22px;font-weight:600;padding:20px}
+#fade{opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}#fade.on{opacity:1;pointer-events:auto}#load{z-index:6}
+@media(max-width:560px){#strip{bottom:calc(136px + env(safe-area-inset-bottom))}#bar{flex-wrap:wrap;gap:6px}#bar button{flex:1 1 30%;min-height:50px}#bar .sm{flex-basis:44%;min-height:44px}#spd{font-size:22px}}
+@media(max-height:460px){#strip{bottom:calc(66px + env(safe-area-inset-bottom))}#bar button{min-height:44px}}
+@media(prefers-reduced-motion:reduce){#drawer,#veil,#fade{transition:none}}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="info"><span id="spd">0</span> km/h<span id="pw">Stopped</span><br><span id="gr"><svg viewBox="0 0 20 14" aria-hidden="true"><line x1="1" y1="7" x2="19" y2="7"/></svg><span id="grt">Level</span></span><br><span id="pos"></span></div>
+<button id="menu" aria-expanded="false" aria-controls="drawer">Menu</button>
+<button id="strip" aria-label="Route map. Open the menu"><span id="rail"><b class="gap"></b></span></button>
+<div id="bar"><button id="brk">Brake</button><button id="dn">Slower</button><button id="up">Faster</button><button id="rev" class="sm" aria-label="Change direction">To Willunga</button><button id="cam" class="sm" aria-label="Change view">Follow</button><button id="tt" class="sm" hidden>Turntable</button></div>
+<aside id="drawer" inert aria-label="Menu"><header><h2>Willunga line</h2><button id="shut">Close</button></header>
+<nav id="places" aria-label="Places"></nav>
+<h3>Train</h3><div class="seg"><button data-train="0">Steam, Rx 228</button><button data-train="1">Railcar, Brill 42</button></div>
+<h3>View</h3><div class="seg"><button data-view="0">Follow</button><button data-view="1">Cab</button><button data-view="2">Trackside</button><button data-view="3">Free</button></div>
+<h3>Keys</h3><p><kbd>W</kbd> faster, <kbd>S</kbd> slower, <kbd>Space</kbd> brake, <kbd>R</kbd> direction, <kbd>C</kbd> view, <kbd>T</kbd> train, <kbd>M</kbd> menu</p>
+<h3>Sources</h3><p>Set in 1954 to 1956. Buildings, trees, crops, roads and fence lines are placed from 1949 aerials, and from 1959 aerials south of Noarlunga (© SA Government). Winery from State Library SA photographs. Onkaparinga bridge and Noarlunga station from 1963 to 1969 photographs in the State Library and LibrariesSA collections. Moana platform from 1928 and Pedler Creek bridge from 1968 LibrariesSA photographs. House fronts, tree species, pole and post spacing, the Noarlunga goods shed, the Korro stop and the Seaford Road bridge are typical or estimated.</p><p>Ground: SA Government LiDAR. Route © OpenStreetMap contributors, corrected from the LiDAR and the 1949 and 1959 aerials. Texture scans: Poly Haven.</p></aside>
+<div id="veil"></div><div id="fade" role="status"></div><div id="load">Loading the Willunga line…</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="app.js"></script>
+</body></html>

@@ -1,0 +1,8 @@
+Happy Valley -> Reynella: rail 1.89 km, straight 1.59 km  ok
+Reynella -> Pimpala: rail 1.33 km, straight 1.37 km  IMPOSSIBLE (straight line longer than rail)
+Pimpala -> Coorara: rail 0.99 km, straight 2.00 km  IMPOSSIBLE (straight line longer than rail)
+Coorara -> Morphett Vale: rail 1.43 km, straight 0.21 km  CHECK
+Morphett Vale -> Hackham: rail 2.45 km, straight 2.13 km  ok
+Hackham -> Noarlunga: rail 4.35 km, straight 4.75 km  IMPOSSIBLE (straight line longer than rail)
+Noarlunga -> McLaren Vale: rail 9.64 km, straight 6.57 km  ok
+McLaren Vale -> Willunga: rail 6.46 km, straight 5.65 km  ok
